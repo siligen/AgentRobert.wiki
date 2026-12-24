@@ -39,7 +39,10 @@ The application in `src/ui/agent_ui.py` creates a session-specific workspace and
 
 The UI brings the workflow into one place:
 
-- **Chat and file attachment:** Ask for help in a conversation or attach a supported local file as context.
+- **Chat and file attachment:** Ask for help in a conversation or attach a supported local file or image as context.
+- **Streaming responses:** Model output is streamed while it is generated, improving progress visibility and hang detection.
+- **Cancellable work:** STOP controls can cancel active tool execution and subprocesses.
+- **Vision support:** Attach images and ask questions when a vision-capable Ollama model is selected.
 - **Model selection:** Choose from models available through the local Ollama service.
 - **Live system map:** See the orchestrator, spawned agents, active tools, statuses, and token counts.
 - **Workspace awareness:** View the active session’s workspace path and find generated artifacts there.
@@ -65,6 +68,8 @@ The tools are organized by role rather than packed into the UI module:
 
 Most of the tool implementations live under `src/tools/`, including `document_engine.py`’s collaborators: `system_tools.py`, `code_exec_tools.py`, `code_map_tools.py`, `rag_manager.py`, `skill_manager.py`, `vcs_network_tools.py`, and `communication_tools.py`.
 
+The bundled skills currently cover document generation, novel creation, Python development, and headless GUI verification. Skill instructions are loaded from `skills/*/SKILL.md` and can guide agents through specialized workflows.
+
 ## Workspace, memory, and outputs
 
 At startup, the application creates a session directory beneath `workspace/` and sets `AGENT_WORKSPACE` to that location. Relative writes are generally routed to the workspace; `APP_START_DIR` provides a second location for certain read and search operations. This helps keep generated outputs and session-specific RAG indexes grouped together.
@@ -85,21 +90,37 @@ The orchestrator’s system instructions restrict direct RAG retrieval by the ma
 
 - Python 3.10 or later
 - Ollama installed and running locally
+- Tkinter, usually included with Python; some Linux distributions package it separately
 - An Ollama model that supports tool calling
+- A vision-capable Ollama model for image attachment workflows
 
 ### Install and launch
 
 From the repository root:
 
 ```bash
-pip install markdown tkhtmlview python-docx pypdf langchain langchain-ollama pillow pandas python-pptx
-ollama pull gemma4:31b
+python -m venv .venv
+```
+
+Activate the virtual environment before installing dependencies or starting the app:
+
+```bash
+# Linux/macOS
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+```bash
+python -m pip install -r requirements.txt
+ollama pull qwen2.5:7b
 python -m src.ui.agent_ui
 ```
 
-The app expects Ollama at `http://localhost:11434` by default. The model name can be changed in the desktop app.
+Agent Robert performs a virtual-environment startup check and shows an error if one is not active. The app discovers installed Ollama models and expects Ollama at `http://localhost:11434` by default. Select a tool-compatible model in the app; `llama3.1:8b` and `gemma4:31b` are alternatives, with `gemma4:31b` generally requiring substantially more memory.
 
-**Dependency note:** The README’s install command may not cover every optional feature. For example, the code imports `telethon` for Telegram and `numpy` and `requests` for RAG; Tree-sitter mapping also requires `tree-sitter` and `tree-sitter-language-pack`. Install additional packages as needed for the features you enable.
+For vision tasks, select an Ollama model that supports image input. The Attach File control can add documents or images to the task context.
 
 ## External services and safety boundaries
 
@@ -125,14 +146,16 @@ src/
     vcs_network_tools.py     Git and SSH operations
   ui/
     agent_ui.py              Tkinter desktop application and live pipeline visualization
+skills/
+  document_generator/        Word and document-generation workflows
+  headless_gui_verification/ GUI automation verification
+  novel_creation/            Long-form writing workflows
+  python_dev/                Python development guidance
 ```
 
-## Current documentation notes
+## Documentation status
 
-Two small inconsistencies are worth resolving as the project evolves:
-
-- The README says the project is under the **MIT License**, but the repository’s `LICENSE` file contains the **Apache License 2.0**. The license references should be made consistent.
-- The README’s dependency-install command does not list every library imported by optional features, such as Telegram and RAG.
+The repository README and this overview describe the Apache License 2.0. Python setup uses `requirements.txt` inside an active virtual environment; optional integrations may require additional service configuration as described in the repository setup documentation.
 
 ## Explore the code
 
